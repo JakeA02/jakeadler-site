@@ -36,7 +36,7 @@ export function ItemPreviewModal({
       {itemId && meta ? (
         <motion.div
           key="modal-backdrop"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-[#18122b]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#18122b]/45 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-[2px] sm:p-5"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -48,18 +48,20 @@ export function ItemPreviewModal({
             role="dialog"
             aria-modal="true"
             aria-labelledby="room-modal-title"
-            className={`cp-window relative flex max-h-[86dvh] w-full flex-col overflow-hidden rounded-t-[28px] border-[3px] border-[#261E35] bg-[#fffdf7] text-[#261E35] shadow-[0_18px_0_rgba(38,30,53,0.18),0_26px_50px_rgba(24,18,43,0.35)] sm:rounded-[28px] ${
+            className={`cp-window relative flex max-h-[72dvh] w-full flex-col overflow-hidden rounded-[24px] border-[3px] border-[#261E35] bg-[#fffdf7] text-[#261E35] select-text shadow-[0_14px_0_rgba(38,30,53,0.18),0_26px_50px_rgba(24,18,43,0.35)] sm:max-h-[84dvh] sm:rounded-[28px] ${
               itemId === "laptop" || itemId === "bookshelf" ? "max-w-2xl" : "max-w-xl"
             }`}
-            initial={{ opacity: 0, y: 40, scale: 0.94 }}
+            initial={{ opacity: 0, y: 28, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 24, scale: 0.96 }}
+            exit={{ opacity: 0, y: 20, scale: 0.96 }}
             transition={{ type: "spring", stiffness: 420, damping: 28 }}
             onClick={(e) => e.stopPropagation()}
+            onWheel={(e) => e.stopPropagation()}
+            onTouchMove={(e) => e.stopPropagation()}
           >
             {/* Glossy 2007 Flash Dialog Header */}
             <div
-              className="relative flex items-center justify-between gap-3 border-b-[3px] border-[#261E35] px-5 py-4 text-white"
+              className="relative flex shrink-0 items-center justify-between gap-2.5 border-b-[3px] border-[#261E35] px-4 py-3 text-white sm:gap-3 sm:px-5 sm:py-4"
               style={{
                 background: `linear-gradient(180deg, ${meta.accent} 0%, color-mix(in srgb, ${meta.accent} 80%, #1b1429) 100%)`,
               }}
@@ -69,12 +71,12 @@ export function ItemPreviewModal({
                 className="pointer-events-none absolute inset-x-2 top-1 h-4 rounded-full bg-white/25"
               />
               <div className="relative z-10 min-w-0">
-                <span className="inline-block rounded-full border-2 border-[#261E35]/80 bg-white/95 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#261E35]">
+                <span className="inline-block rounded-full border-2 border-[#261E35]/80 bg-white/95 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#261E35] sm:px-2.5 sm:text-[11px]">
                   {meta.badge}
                 </span>
                 <h2
                   id="room-modal-title"
-                  className="mt-1 truncate text-2xl font-bold tracking-tight drop-shadow-[0_2px_0_rgba(38,30,53,0.45)]"
+                  className="mt-0.5 truncate text-xl font-bold tracking-tight drop-shadow-[0_2px_0_rgba(38,30,53,0.45)] sm:mt-1 sm:text-2xl"
                   style={{ fontFamily: "var(--font-display), sans-serif" }}
                 >
                   {meta.title}
@@ -85,17 +87,20 @@ export function ItemPreviewModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close item panel"
-                className="relative z-10 flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-[2.5px] border-[#261E35] bg-[#fff5eb] text-lg font-extrabold text-[#261E35] shadow-[0_3px_0_#261E35] transition hover:bg-[#ffe4cc] active:translate-y-0.5 active:shadow-none"
+                className="relative z-10 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-[2.5px] border-[#261E35] bg-[#fff5eb] text-base font-extrabold text-[#261E35] shadow-[0_3px_0_#261E35] transition hover:bg-[#ffe4cc] active:translate-y-0.5 active:shadow-none sm:h-10 sm:w-10 sm:text-lg"
               >
                 ✕
               </button>
             </div>
 
-            {/* Scrollable Body */}
-            <div className="overflow-y-auto px-5 py-5 sm:px-6 sm:py-6">
-              <p className="text-sm font-medium text-[#544c63]">{meta.tagline}</p>
+            {/* Smooth Touch-Scrollable Body (min-h-0 flex-1 ensures reliable scrolling on mobile Safari/Chrome) */}
+            <div
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y px-4 py-4 sm:px-6 sm:py-6"
+              style={{ WebkitOverflowScrolling: "touch" }}
+            >
+              <p className="text-[13px] font-medium leading-snug text-[#544c63] sm:text-sm">{meta.tagline}</p>
 
-              <div className="mt-5">
+              <div className="mt-4 sm:mt-5">
                 {itemId === "music" ? <MusicContent /> : null}
                 {itemId === "robot" ? <RobotContent /> : null}
                 {itemId === "storybookyou" ? (
@@ -548,11 +553,11 @@ function LaptopContent() {
 
 function BookshelfContent() {
   return (
-    <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3">
+    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5">
       {starterBookshelf.map((b) => (
         <div
           key={b.title}
-          className="group flex flex-col overflow-hidden rounded-2xl border-2 border-[#261E35] bg-white p-2.5 shadow-[0_4px_0_#261E35] transition-transform duration-200 hover:-translate-y-0.5"
+          className="group flex flex-col overflow-hidden rounded-2xl border-2 border-[#261E35] bg-white p-2 shadow-[0_3px_0_#261E35] transition-transform duration-200 hover:-translate-y-0.5 sm:p-2.5 sm:shadow-[0_4px_0_#261E35]"
         >
           <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl border-2 border-[#261E35] bg-[#f4ead8]">
             <Image
@@ -560,7 +565,7 @@ function BookshelfContent() {
               alt={`${b.title} by ${b.author} book cover`}
               fill
               className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-              sizes="(max-width: 640px) 45vw, 190px"
+              sizes="(max-width: 640px) 42vw, 190px"
             />
             {/* Subtle physical book-spine crease highlight */}
             <div
@@ -568,7 +573,7 @@ function BookshelfContent() {
               className="pointer-events-none absolute inset-y-0 left-0 w-3 bg-gradient-to-r from-black/25 via-white/15 to-transparent"
             />
           </div>
-          <div className="mt-2.5 px-0.5">
+          <div className="mt-2 px-0.5 sm:mt-2.5">
             <p className="line-clamp-2 text-xs font-bold leading-snug text-[#261E35]">{b.title}</p>
             <p className="mt-0.5 truncate text-[11px] font-medium text-[#615870]">{b.author}</p>
           </div>
@@ -590,7 +595,7 @@ function DjangoContent({
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-[1fr_1.1fr]">
         {djangoPhoto ? (
-          <div className="relative aspect-[4/5] overflow-hidden rounded-2xl border-[2.5px] border-[#261E35] bg-[#f4ead8] shadow-[0_4px_0_#261E35]">
+          <div className="relative mx-auto aspect-[4/5] w-full max-w-[210px] overflow-hidden rounded-2xl border-[2.5px] border-[#261E35] bg-[#f4ead8] shadow-[0_4px_0_#261E35] sm:max-w-none">
             <Image
               src={djangoPhoto.src}
               alt="Jake and Django"
@@ -647,7 +652,7 @@ function BarCartContent() {
   return (
     <div className="grid gap-4 sm:grid-cols-[0.95fr_1.15fr] sm:items-center">
       {barPhoto ? (
-        <div className="relative aspect-[4/5] overflow-hidden rounded-2xl border-[2.5px] border-[#261E35] bg-[#f4ead8] shadow-[0_4px_0_#261E35]">
+        <div className="relative mx-auto aspect-[4/5] w-full max-w-[200px] overflow-hidden rounded-2xl border-[2.5px] border-[#261E35] bg-[#f4ead8] shadow-[0_4px_0_#261E35] sm:max-w-none">
           <Image
             src={barPhoto.src}
             alt="Jake bartending"
@@ -660,7 +665,7 @@ function BarCartContent() {
       ) : null}
       <div className="space-y-3">
         <h3
-          className="text-xl font-bold text-[#261E35]"
+          className="text-lg font-bold text-[#261E35] sm:text-xl"
           style={{ fontFamily: "var(--font-display), sans-serif" }}
         >
           Customer-first, learned behind the bar.
@@ -669,9 +674,6 @@ function BarCartContent() {
           Before building AI software and pitching enterprise robotics pilots, bartending taught me how to read a room
           fast, handle chaos calmly, and make every guest feel taken care of.
         </p>
-        <div className="rounded-2xl border-2 border-[#261E35] bg-[#fce3f2] p-3 text-xs font-semibold text-[#7a295a]">
-          In Part 2 we can add your go-to cocktail recipe cards or clickable bottles right here!
-        </div>
       </div>
     </div>
   );

@@ -159,7 +159,7 @@ export function UvaPennant3D({ showWallSwatch = true }: { showWallSwatch?: boole
   );
 }
 
-/** All 12 real StorybookYou book covers from /public/books arranged across 3 floating gallery shelves! */
+/** All 12 real StorybookYou book covers (lightweight 256px WebP textures for instant 3D wall load!) */
 const SHRINE_ROWS: Array<{
   y: number;
   books: Array<{ slug: string; src: string; spine: string; featured?: boolean }>;
@@ -167,33 +167,33 @@ const SHRINE_ROWS: Array<{
   {
     y: 1.54,
     books: [
-      { slug: "diwali", src: "/books/diwali/template.webp", spine: "#f59e0b", featured: true },
-      { slug: "dino-mac-mission", src: "/books/dino-mac-mission/template.webp", spine: "#22c55e" },
-      { slug: "princess-quest", src: "/books/princess-quest/template.webp", spine: "#ec4899" },
-      { slug: "big-hands", src: "/books/big-hands/template.webp", spine: "#3b82f6" },
+      { slug: "diwali", src: "/books/shrine/diwali.webp", spine: "#f59e0b", featured: true },
+      { slug: "dino-mac-mission", src: "/books/shrine/dino-mac-mission.webp", spine: "#22c55e" },
+      { slug: "princess-quest", src: "/books/shrine/princess-quest.webp", spine: "#ec4899" },
+      { slug: "big-hands", src: "/books/shrine/big-hands.webp", spine: "#3b82f6" },
     ],
   },
   {
     y: 0.9,
     books: [
-      { slug: "love-can-go", src: "/books/love-can-go/template.webp", spine: "#f43f5e" },
-      { slug: "build-a-road", src: "/books/build-a-road/template.webp", spine: "#eab308" },
-      { slug: "daytime-stars", src: "/books/daytime-stars/template.webp", spine: "#6366f1" },
-      { slug: "skeleton-sleepover", src: "/books/skeleton-sleepover/template.webp", spine: "#8b5cf6" },
+      { slug: "love-can-go", src: "/books/shrine/love-can-go.webp", spine: "#f43f5e" },
+      { slug: "build-a-road", src: "/books/shrine/build-a-road.webp", spine: "#eab308" },
+      { slug: "daytime-stars", src: "/books/shrine/daytime-stars.webp", spine: "#6366f1" },
+      { slug: "skeleton-sleepover", src: "/books/shrine/skeleton-sleepover.webp", spine: "#8b5cf6" },
     ],
   },
   {
     y: 0.26,
     books: [
-      { slug: "hanukkah", src: "/books/hanukkah/template.jpg", spine: "#0284c7" },
-      { slug: "easter", src: "/books/easter/template.webp", spine: "#10b981" },
-      { slug: "revolutionary-war", src: "/books/revolutionary-war/template.webp", spine: "#b91c1c" },
-      { slug: "coloring-pages", src: "/books/coloring-pages/template.webp", spine: "#f97316" },
+      { slug: "hanukkah", src: "/books/shrine/hanukkah.webp", spine: "#0284c7" },
+      { slug: "easter", src: "/books/shrine/easter.webp", spine: "#10b981" },
+      { slug: "revolutionary-war", src: "/books/shrine/revolutionary-war.webp", spine: "#b91c1c" },
+      { slug: "coloring-pages", src: "/books/shrine/coloring-pages.webp", spine: "#f97316" },
     ],
   },
 ];
 
-const ALL_SHRINE_SRCS = SHRINE_ROWS.flatMap((r) => r.books.map((b) => b.src));
+export const ALL_SHRINE_SRCS = SHRINE_ROWS.flatMap((r) => r.books.map((b) => b.src));
 
 function useShrineSignTexture() {
   return useMemo(() => {
@@ -279,7 +279,13 @@ function ShrineBookCovers() {
 /**
  * 6. StorybookYou Wall Shrine — 3 Floating Oak Gallery Shelves Holding All 12 Real Book Covers!
  */
-export function StorybookPoster3D({ showWallSwatch = true }: { showWallSwatch?: boolean }) {
+export function StorybookPoster3D({
+  showWallSwatch = true,
+  useParentSuspense = false,
+}: {
+  showWallSwatch?: boolean;
+  useParentSuspense?: boolean;
+}) {
   const brickTex = useBrickWallTexture();
   const signTex = useShrineSignTexture();
 
@@ -323,10 +329,14 @@ export function StorybookPoster3D({ showWallSwatch = true }: { showWallSwatch?: 
         </group>
       ))}
 
-      {/* All 12 Real Square Picture Book Covers Loaded from /public/books */}
-      <Suspense fallback={null}>
+      {/* All 12 Real Square Picture Book Covers Loaded from /public/books/shrine */}
+      {useParentSuspense ? (
         <ShrineBookCovers />
-      </Suspense>
+      ) : (
+        <Suspense fallback={null}>
+          <ShrineBookCovers />
+        </Suspense>
+      )}
     </group>
   );
 }

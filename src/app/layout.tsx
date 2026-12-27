@@ -28,7 +28,8 @@ const description =
 const ogDescription = "A year building an AI children's book company as a solopreneur, and closing it on purpose.";
 
 export const viewport: Viewport = {
-  themeColor: "#f6f1e7",
+  themeColor: "#b5e3fc",
+  viewportFit: "cover",
 };
 
 export const metadata: Metadata = {

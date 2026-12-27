@@ -301,13 +301,16 @@ export function ApartmentRoomShell3D({ isNight, onToggleNight }: ApartmentRoomSh
         rotation={[0, Math.PI / 2, 0]}
         onClick={(e) => {
           e.stopPropagation();
+          if (e.delta > 6) return;
           onToggleNight();
         }}
         onPointerOver={(e) => {
           e.stopPropagation();
+          if (e.pointerType !== "mouse") return;
           document.body.style.cursor = "pointer";
         }}
-        onPointerOut={() => {
+        onPointerOut={(e) => {
+          if (e.pointerType !== "mouse") return;
           document.body.style.cursor = "auto";
         }}
       >

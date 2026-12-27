@@ -1,14 +1,15 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, OrthographicCamera } from "@react-three/drei";
+import { OrbitControls, OrthographicCamera, useTexture } from "@react-three/drei";
 import { AnimatePresence, motion } from "motion/react";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import { ROOM_ITEM_MAP, ROOM_ITEMS, type RoomItemId } from "@/content/apartment";
+import { ROOM_ITEM_MAP, ROOM_ITEMS, starterBookshelf, type RoomItemId } from "@/content/apartment";
+import { projects } from "@/content/site";
 import { ClassicResumeView } from "@/components/apartment/ClassicResumeView";
 import { ItemPreviewModal } from "@/components/apartment/ItemPreviewModal";
 import {
@@ -18,14 +19,65 @@ import {
   playLightSwitch,
   playPopClick,
 } from "@/components/apartment/sound";
+import { ApartmentLoadingCurtain } from "./ApartmentLoadingCurtain";
 import { ApartmentRoomShell3D } from "./ApartmentRoomShell3D";
 import { CouchAndJake3D } from "./items/CouchAndJake3D";
 import { Django3D } from "./items/Django3D";
 import { BarCart3D, Bookshelf3D, LaptopTable3D, WritingDesk3D } from "./items/FurnitureItems3D";
 import { RobotArm3D } from "./items/RobotArm3D";
 import { TravelGlobe3D } from "./items/TravelGlobe3D";
-import { ApartmentDoor3D, StorybookPoster3D, UvaPennant3D } from "./items/WallItems3D";
-import { PhotoGalleryWall3D, type GalleryPhotoSpec } from "./items/PhotoGalleryWall3D";
+import { ALL_SHRINE_SRCS, ApartmentDoor3D, StorybookPoster3D, UvaPennant3D } from "./items/WallItems3D";
+import {
+  GALLERY_WALL_SRCS,
+  PhotoGalleryWall3D,
+  type GalleryPhotoSpec,
+} from "./items/PhotoGalleryWall3D";
+
+// Priority 1: immediately preload ONLY the 16 lightweight textures visible in the 3D apartment
+// (~309KB total). Modal assets (book covers, project screenshots, full-res lightbox photos)
+// stay completely off the critical path and warm up silently after the room materializes.
+const LOADING_STEPS = [
+  { label: "Unlocking Jake's NYC Apartment…", progress: 28 },
+  { label: "Hanging wall photos & bookshelves…", progress: 64 },
+  { label: "Waking up Django…", progress: 92 },
+] as const;
+
+const LOADING_STEP_MS = 680;
+const PRIORITY_WALL_TEXTURES = [...ALL_SHRINE_SRCS, ...GALLERY_WALL_SRCS];
+for (const src of PRIORITY_WALL_TEXTURES) {
+  useTexture.preload(src);
+}
+
+/**
+ * Mounted inside the same <Suspense> boundary as all textured 3D wall items.
+ * React will not commit this component until every priority wall texture is loaded;
+ * it then compiles shaders and waits 2 rendered frames before revealing the room so
+ * the user NEVER sees a blank blue screen or untextured pop-in walls.
+ */
+function SceneReadyGate({ onReady }: { onReady: () => void }) {
+  const { gl, scene, camera } = useThree();
+  const firedRef = useRef(false);
+  const framesRef = useRef(0);
+
+  useEffect(() => {
+    try {
+      gl.compile(scene, camera);
+    } catch {
+      // Safe fallback: framesRef will still confirm WebGL rendered
+    }
+  }, [gl, scene, camera]);
+
+  useFrame(() => {
+    if (firedRef.current) return;
+    framesRef.current += 1;
+    if (framesRef.current >= 2) {
+      firedRef.current = true;
+      onReady();
+    }
+  });
+
+  return null;
+}
 
 type InteractiveProp3DProps = {
   id: RoomItemId;
@@ -78,16 +130,19 @@ function InteractiveProp3D({
       scale={scale}
       onPointerOver={(e) => {
         e.stopPropagation();
+        if (e.pointerType !== "mouse") return;
         document.body.style.cursor = "pointer";
         onHover(id);
       }}
       onPointerOut={(e) => {
         e.stopPropagation();
+        if (e.pointerType !== "mouse") return;
         document.body.style.cursor = "auto";
         onHover(null);
       }}
       onClick={(e) => {
         e.stopPropagation();
+        if (e.delta > 6) return;
         onSelect(id);
       }}
     >
@@ -96,15 +151,24 @@ function InteractiveProp3D({
   );
 }
 
-/** Responsive Orthographic Camera that frames the cozy 8.2x8.2 loft cleanly on both desktop and mobile */
-function ResponsiveLoftCamera({ resetNonce }: { resetNonce: number }) {
+/** Responsive Orthographic Camera that frames the entire 8.0x8.0 loft cleanly on both desktop and narrow mobile screens */
+function ResponsiveLoftCamera({
+  resetNonce,
+  controlsEnabled,
+}: {
+  resetNonce: number;
+  controlsEnabled: boolean;
+}) {
   const { size } = useThree();
   const camRef = useRef<THREE.OrthographicCamera | null>(null);
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
 
+  const isNarrow = size.width < 640;
+
   const idealZoom = React.useMemo(() => {
-    const minDim = Math.min(size.width * 0.94, size.height * 1.12);
-    return Math.max(46, Math.min(90, minDim / 11.4));
+    const minDim = Math.min(size.width * 0.94, size.height * 1.08);
+    // Floor at 29 so the full 11.3-unit isometric diagonal fits cleanly on 360px–390px phone screens
+    return Math.max(29, Math.min(90, minDim / 11.2));
   }, [size.width, size.height]);
 
   useEffect(() => {
@@ -114,9 +178,9 @@ function ResponsiveLoftCamera({ resetNonce }: { resetNonce: number }) {
     cam.position.set(12.2, 10.4, 12.2);
     cam.zoom = idealZoom;
     cam.updateProjectionMatrix();
-    ctrl.target.set(0, 1.0, 0.05);
+    ctrl.target.set(0, isNarrow ? 0.85 : 1.0, 0.05);
     ctrl.update();
-  }, [idealZoom, resetNonce]);
+  }, [idealZoom, isNarrow, resetNonce]);
 
   return (
     <>
@@ -131,13 +195,14 @@ function ResponsiveLoftCamera({ resetNonce }: { resetNonce: number }) {
       <OrbitControls
         ref={controlsRef}
         makeDefault
-        target={[0, 1.0, 0.05]}
+        enabled={controlsEnabled}
+        target={[0, isNarrow ? 0.85 : 1.0, 0.05]}
         enableDamping
         dampingFactor={0.08}
         enablePan
         panSpeed={0.7}
-        minZoom={idealZoom * 0.65}
-        maxZoom={idealZoom * 2.2}
+        minZoom={idealZoom * 0.72}
+        maxZoom={idealZoom * 2.6}
         minPolarAngle={Math.PI / 6}
         maxPolarAngle={Math.PI / 2.35}
         minAzimuthAngle={-0.12}
@@ -175,6 +240,101 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Mobile GPU tuning + guaranteed zero-blank-screen materializing curtain state
+  const [isCompactViewport, setIsCompactViewport] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth < 768 : false
+  );
+  const [sceneReady, setSceneReady] = useState(
+    () => initialViewParam === "classic" || initialViewParam === "resume"
+  );
+  const [loadingStep, setLoadingStep] = useState(0);
+  const [stepsFinished, setStepsFinished] = useState(
+    () => initialViewParam === "classic" || initialViewParam === "resume"
+  );
+  const [curtainMounted, setCurtainMounted] = useState(
+    () => !(initialViewParam === "classic" || initialViewParam === "resume")
+  );
+
+  // Ready to materialize only once BOTH the 3D apartment has painted AND the paced loading captions finish
+  const isMaterialized = sceneReady && stepsFinished;
+
+  useEffect(() => {
+    const onResize = () => setIsCompactViewport(window.innerWidth < 768);
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  // Advance loading subtitle on a steady, readable cadence regardless of Wi-Fi speed
+  useEffect(() => {
+    if (!curtainMounted || view === "classic") return;
+    const timers: number[] = [];
+    for (let i = 1; i < LOADING_STEPS.length; i++) {
+      timers.push(window.setTimeout(() => setLoadingStep(i), i * LOADING_STEP_MS));
+    }
+    timers.push(
+      window.setTimeout(() => setStepsFinished(true), LOADING_STEPS.length * LOADING_STEP_MS)
+    );
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+  }, [curtainMounted, view]);
+
+  const hasMaterializedRef = useRef(false);
+
+  const handleSceneReady = useCallback(() => {
+    hasMaterializedRef.current = true;
+    setSceneReady(true);
+  }, []);
+
+  // Failsafe so the loading curtain can never trap a user even if a browser throttles WebGL
+  useEffect(() => {
+    if (sceneReady || view === "classic") return;
+    const failsafe = window.setTimeout(() => setSceneReady(true), 7000);
+    return () => window.clearTimeout(failsafe);
+  }, [sceneReady, view]);
+
+  // Unmount curtain cleanly after its 500ms fade/materialize transition completes
+  useEffect(() => {
+    if (!isMaterialized || !curtainMounted) return;
+    const t = window.setTimeout(() => setCurtainMounted(false), 540);
+    return () => window.clearTimeout(t);
+  }, [isMaterialized, curtainMounted]);
+
+  // Priority 2 (non-blocking): once the apartment is materialized & interactive, gently warm
+  // the browser cache for modal-only images (book covers & project screenshots) in the background
+  useEffect(() => {
+    if (!isMaterialized || view === "classic") return;
+    const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
+    if (nav.connection?.saveData) return;
+
+    const timer = window.setTimeout(() => {
+      const warmUrls = [
+        ...starterBookshelf.map((b) => b.cover),
+        ...projects.map((p) => p.image).filter((src): src is string => Boolean(src)),
+      ];
+      const runWarmup = () => {
+        warmUrls.forEach((url) => {
+          const img = new window.Image();
+          img.decoding = "async";
+          img.src = url;
+        });
+      };
+      if ("requestIdleCallback" in window) {
+        (window as Window & { requestIdleCallback: (cb: () => void) => void }).requestIdleCallback(
+          runWarmup
+        );
+      } else {
+        runWarmup();
+      }
+    }, 1200);
+
+    return () => window.clearTimeout(timer);
+  }, [isMaterialized, view]);
+
+  const currentStep = LOADING_STEPS[Math.min(loadingStep, LOADING_STEPS.length - 1)];
+  const loadingProgress = isMaterialized ? 100 : currentStep.progress;
+  const loadingStatusLabel = isMaterialized ? "Welcome in!" : currentStep.label;
+
   const flashToast = useCallback((msg: string) => {
     setToastMsg(msg);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -204,6 +364,8 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
       } else {
         playPopClick(soundOn);
       }
+      setHoveredId(null);
+      setHoveredPhoto(null);
       setSelectedId(id);
     },
     [discovered, soundOn]
@@ -245,7 +407,15 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
   if (view === "classic") {
     return (
       <ClassicResumeView
-        onBackToApartment={() => setView("apartment")}
+        onBackToApartment={() => {
+          if (!hasMaterializedRef.current) {
+            setSceneReady(false);
+            setLoadingStep(0);
+            setStepsFinished(false);
+            setCurtainMounted(true);
+          }
+          setView("apartment");
+        }}
         classicSlot={classicSlot}
       />
     );
@@ -262,23 +432,24 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
           : "radial-gradient(circle at 50% 24%, #e2f5ff 0%, #b5e3fc 56%, #8ecdf7 100%)",
       }}
     >
-      {/* === TOP GLOSSY WEBKINZ-FLASH HUD BAR === */}
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-2 px-3 pt-3 sm:px-5 sm:pt-4">
+      {/* === TOP GLOSSY WEBKINZ-FLASH HUD BAR (Single-Row Compact on Mobile) === */}
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-1.5 px-2.5 pt-[max(0.65rem,env(safe-area-inset-top))] sm:items-start sm:gap-2 sm:px-5 sm:pt-4">
         {/* Top-Left Nameplate + Stamp Counter */}
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2.5 rounded-full border-[2.5px] border-[#231c33] bg-white/95 px-3.5 py-1.5 shadow-[0_4px_0_#231c33]">
+        <div className="pointer-events-auto flex min-w-0 items-center gap-1.5 sm:flex-wrap sm:gap-2">
+          <div className="flex min-w-0 items-center gap-2 rounded-full border-[2.5px] border-[#231c33] bg-white/95 px-2.5 py-1 shadow-[0_3px_0_#231c33] sm:gap-2.5 sm:px-3.5 sm:py-1.5 sm:shadow-[0_4px_0_#231c33]">
             <span
-              className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#231c33] bg-[#fbbf24] text-sm font-extrabold text-[#231c33]"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[#231c33] bg-[#fbbf24] text-xs font-extrabold text-[#231c33] sm:h-7 sm:w-7 sm:text-sm"
               style={{ fontFamily: "var(--font-display), sans-serif" }}
             >
               J
             </span>
-            <div className="leading-tight">
+            <div className="min-w-0 leading-tight">
               <p
-                className="text-sm font-bold text-[#231c33] sm:text-base"
+                className="truncate text-xs font-bold text-[#231c33] sm:text-base"
                 style={{ fontFamily: "var(--font-display), sans-serif" }}
               >
-                Jake&apos;s NYC Apartment
+                <span className="sm:hidden">Jake&apos;s Loft</span>
+                <span className="hidden sm:inline">Jake&apos;s NYC Apartment</span>
               </p>
               <p className="hidden text-[11px] font-semibold text-[#5b536b] sm:block">
                 GTM Eng @ Intelligence Factory (YC &apos;26) · Ex-Founder
@@ -287,7 +458,7 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
           </div>
 
           <div
-            className="flex items-center gap-1.5 rounded-full border-[2.5px] border-[#231c33] bg-[#fef08a] px-3 py-1.5 text-xs font-bold text-[#231c33] shadow-[0_4px_0_#231c33]"
+            className="flex shrink-0 items-center gap-1 rounded-full border-[2.5px] border-[#231c33] bg-[#fef08a] px-2 py-1 text-[11px] font-bold text-[#231c33] shadow-[0_3px_0_#231c33] sm:gap-1.5 sm:px-3 sm:py-1.5 sm:text-xs sm:shadow-[0_4px_0_#231c33]"
             style={{ fontFamily: "var(--font-display), sans-serif" }}
             title="Click items around the apartment to discover everything"
           >
@@ -299,7 +470,7 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
         </div>
 
         {/* Top-Right Controls + Traditional Resume Escape Hatch */}
-        <div className="pointer-events-auto flex items-center gap-2">
+        <div className="pointer-events-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => {
@@ -308,7 +479,7 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
             }}
             aria-label="Reset camera view"
             title="Reset Camera"
-            className="hidden h-10 w-10 cursor-pointer items-center justify-center rounded-full border-[2.5px] border-[#231c33] bg-white/95 text-base font-bold text-[#231c33] shadow-[0_4px_0_#231c33] transition hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none sm:flex"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-[2.5px] border-[#231c33] bg-white/95 text-sm font-bold text-[#231c33] shadow-[0_3px_0_#231c33] transition hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none sm:h-10 sm:w-10 sm:text-base sm:shadow-[0_4px_0_#231c33]"
           >
             ⟲
           </button>
@@ -318,7 +489,7 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
             onClick={handleToggleNight}
             aria-label={isNight ? "Switch to Daytime" : "Switch to Nighttime"}
             title={isNight ? "Switch to Day" : "Switch to Night"}
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-[2.5px] border-[#231c33] bg-white/95 text-base shadow-[0_4px_0_#231c33] transition hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-[2.5px] border-[#231c33] bg-white/95 text-sm shadow-[0_3px_0_#231c33] transition hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none sm:h-10 sm:w-10 sm:text-base sm:shadow-[0_4px_0_#231c33]"
           >
             {isNight ? "☀️" : "🌙"}
           </button>
@@ -332,7 +503,7 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
             }}
             aria-label={soundOn ? "Mute sound effects" : "Enable sound effects"}
             title={soundOn ? "Sound On" : "Sound Off"}
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-[2.5px] border-[#231c33] bg-white/95 text-base shadow-[0_4px_0_#231c33] transition hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none"
+            className="hidden h-9 w-9 cursor-pointer items-center justify-center rounded-full border-[2.5px] border-[#231c33] bg-white/95 text-sm shadow-[0_3px_0_#231c33] transition hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none sm:flex sm:h-10 sm:w-10 sm:text-base sm:shadow-[0_4px_0_#231c33]"
           >
             {soundOn ? "🔊" : "🔇"}
           </button>
@@ -343,10 +514,11 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
               playPopClick(soundOn);
               setView("classic");
             }}
-            className="cp-gloss relative cursor-pointer overflow-hidden rounded-full border-[2.5px] border-[#231c33] bg-[#231c33] px-3.5 py-2 text-xs font-bold text-white shadow-[0_4px_0_rgba(35,28,51,0.45)] transition hover:-translate-y-0.5 hover:bg-[#382d4f] active:translate-y-0.5 active:shadow-none sm:px-4 sm:text-sm"
+            className="cp-gloss relative cursor-pointer overflow-hidden rounded-full border-[2.5px] border-[#231c33] bg-[#231c33] px-3 py-1.5 text-xs font-bold text-white shadow-[0_3px_0_rgba(35,28,51,0.45)] transition hover:-translate-y-0.5 hover:bg-[#382d4f] active:translate-y-0.5 active:shadow-none sm:px-4 sm:py-2 sm:text-sm sm:shadow-[0_4px_0_rgba(35,28,51,0.45)]"
             style={{ fontFamily: "var(--font-display), sans-serif" }}
           >
-            Resume / Links
+            <span className="sm:hidden">Resume</span>
+            <span className="hidden sm:inline">Resume / Links</span>
           </button>
         </div>
       </header>
@@ -422,14 +594,28 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
       </div>
 
       {/* === FULL-VIEWPORT 3D WEBKINZ-FLASH NYC APARTMENT CANVAS === */}
-      <div className="relative flex-1 w-full">
+      <div
+        className={`relative flex-1 w-full touch-none transition-all duration-500 ease-out ${
+          isMaterialized ? "scale-100 opacity-100" : "scale-[0.985] opacity-0"
+        }`}
+      >
         <Canvas
           shadows
-          dpr={[1, 2]}
-          gl={{ antialias: true, toneMapping: THREE.NoToneMapping }}
-          onPointerMissed={() => setHoveredId(null)}
+          dpr={isCompactViewport ? [1, 1.5] : [1, 2]}
+          gl={{
+            antialias: true,
+            powerPreference: "high-performance",
+            toneMapping: THREE.NoToneMapping,
+          }}
+          onPointerMissed={() => {
+            setHoveredId(null);
+            setHoveredPhoto(null);
+          }}
         >
-          <ResponsiveLoftCamera resetNonce={resetNonce} />
+          <ResponsiveLoftCamera
+            resetNonce={resetNonce}
+            controlsEnabled={!selectedId && !selectedPhoto}
+          />
 
           {/* Crisp Day / Night Cartoon Lighting */}
           <ambientLight
@@ -441,8 +627,8 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
             intensity={isNight ? 0.55 : 1.55}
             color={isNight ? "#a5c4ff" : "#fffaf0"}
             castShadow
-            shadow-mapSize-width={2048}
-            shadow-mapSize-height={2048}
+            shadow-mapSize-width={isCompactViewport ? 1024 : 2048}
+            shadow-mapSize-height={isCompactViewport ? 1024 : 2048}
             shadow-camera-left={-9}
             shadow-camera-right={9}
             shadow-camera-top={9}
@@ -462,21 +648,45 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
           {/* === COZY 8.0x8.0 NYC APARTMENT SHELL + INTERACTIVE WINDOW === */}
           <ApartmentRoomShell3D isNight={isNight} onToggleNight={handleToggleNight} />
 
-          {/* === FRAMED PHOTO GALLERY ON THE BACK-RIGHT CREAM WALL === */}
-          <PhotoGalleryWall3D
-            isNight={isNight}
-            hoveredPhotoId={hoveredPhoto?.id ?? null}
-            onHoverPhoto={(photo) => {
-              if (photo && photo.id !== hoveredPhoto?.id) {
-                playHoverPip(soundOn);
-              }
-              setHoveredPhoto(photo);
-            }}
-            onSelectPhoto={(photo) => {
-              playPopClick(soundOn);
-              setSelectedPhoto(photo);
-            }}
-          />
+          {/* === PRIORITY TEXTURED WALL ITEMS + FIRST-FRAME READINESS GATE === */}
+          <Suspense fallback={null}>
+            {/* FRAMED PHOTO GALLERY ON THE BACK-RIGHT CREAM WALL */}
+            <PhotoGalleryWall3D
+              isNight={isNight}
+              useParentSuspense
+              hoveredPhotoId={hoveredPhoto?.id ?? null}
+              onHoverPhoto={(photo) => {
+                if (photo && photo.id !== hoveredPhoto?.id) {
+                  playHoverPip(soundOn);
+                }
+                setHoveredPhoto(photo);
+              }}
+              onSelectPhoto={(photo) => {
+                playPopClick(soundOn);
+                setHoveredId(null);
+                setHoveredPhoto(null);
+                setSelectedPhoto(photo);
+              }}
+            />
+
+            {/* STORYBOOKYOU REAL-BOOK WALL SHRINE (12 Lightweight 256px Covers on 3 Shelves!) */}
+            <InteractiveProp3D
+              id="storybookyou"
+              position={[-3.92, 1.15, 1.2]}
+              rotation={[0, Math.PI / 2, 0]}
+              scale={0.92}
+              lift={0.06}
+              hoveredId={hoveredId}
+              selectedId={selectedId}
+              onHover={handleHover}
+              onSelect={handleSelect}
+            >
+              <StorybookPoster3D showWallSwatch={false} useParentSuspense />
+            </InteractiveProp3D>
+
+            {/* Fires ONLY after all 16 priority wall textures load and WebGL paints 2 frames */}
+            <SceneReadyGate onReady={handleSceneReady} />
+          </Suspense>
 
           {/* === 1. CENTERPIECE: JAKE ON THE PLUSH NAVY COUCH + WOVEN RUG === */}
           <InteractiveProp3D
@@ -552,21 +762,6 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
             <UvaPennant3D showWallSwatch={false} />
           </InteractiveProp3D>
 
-          {/* === 6. STORYBOOKYOU REAL-BOOK WALL SHRINE (12 Real Covers on 3 Floating Shelves!) === */}
-          <InteractiveProp3D
-            id="storybookyou"
-            position={[-3.92, 1.15, 1.2]}
-            rotation={[0, Math.PI / 2, 0]}
-            scale={0.92}
-            lift={0.06}
-            hoveredId={hoveredId}
-            selectedId={selectedId}
-            onHover={handleHover}
-            onSelect={handleSelect}
-          >
-            <StorybookPoster3D showWallSwatch={false} />
-          </InteractiveProp3D>
-
           {/* === 7. TALL WOODEN BOOKSHELF (Back-Left Corner) === */}
           <InteractiveProp3D
             id="bookshelf"
@@ -622,9 +817,9 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
       {/* === WEBKINZ-STYLE GLOSSY BOTTOM DOCK (Real Navigation for Desktop & Mobile!) === */}
       <nav
         aria-label="Apartment quick navigation dock"
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center px-3 pb-3 pt-1 sm:px-5 sm:pb-4"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center px-2.5 pb-[max(0.7rem,env(safe-area-inset-bottom))] pt-1 sm:px-5 sm:pb-4"
       >
-        <div className="no-scrollbar pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-[24px] border-[3px] border-[#231c33] bg-white/94 p-1.5 shadow-[0_6px_0_#231c33,0_14px_26px_rgba(24,18,43,0.22)] backdrop-blur-sm">
+        <div className="no-scrollbar pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto touch-pan-x rounded-[22px] border-[3px] border-[#231c33] bg-white/94 p-1.5 shadow-[0_5px_0_#231c33,0_14px_26px_rgba(24,18,43,0.22)] backdrop-blur-sm sm:rounded-[24px] sm:shadow-[0_6px_0_#231c33,0_14px_26px_rgba(24,18,43,0.22)]">
           {ROOM_ITEMS.map((item) => {
             const isActive = selectedId === item.id || hoveredId === item.id;
             const isFound = discovered.has(item.id);
@@ -635,7 +830,7 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
                 onMouseEnter={() => handleHover(item.id)}
                 onMouseLeave={() => handleHover(null)}
                 onClick={() => handleSelect(item.id)}
-                className="group relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl border-2 px-2.5 py-2 text-xs font-bold transition-all active:translate-y-0.5"
+                className="group relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl border-2 px-2.5 py-1.5 text-xs font-bold transition-all active:translate-y-0.5 sm:py-2"
                 style={{
                   fontFamily: "var(--font-display), sans-serif",
                   borderColor: isActive ? "#231c33" : "transparent",
@@ -660,7 +855,16 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
         </div>
       </nav>
 
-      {/* === ITEM DETAIL MODAL / MOBILE BOTTOM SHEET === */}
+      {/* === MATERIALIZING LOADING CURTAIN (Stays on top until all visible 3D textures + WebGL paint!) === */}
+      {curtainMounted ? (
+        <ApartmentLoadingCurtain
+          progress={loadingProgress}
+          statusLabel={loadingStatusLabel}
+          exiting={isMaterialized}
+        />
+      ) : null}
+
+      {/* === ITEM DETAIL MODAL / FLOATING POPUP === */}
       <ItemPreviewModal
         itemId={selectedId}
         treatCount={treatCount}
@@ -677,7 +881,7 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
         {selectedPhoto ? (
           <motion.div
             key="photo-lightbox"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#18122b]/55 p-4 backdrop-blur-[2px]"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#18122b]/55 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-[2px] sm:p-4"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -687,16 +891,18 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
               role="dialog"
               aria-modal="true"
               aria-label={selectedPhoto.title}
-              className="relative flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-[26px] border-[3px] border-[#231c33] bg-[#fffdf7] text-[#231c33] shadow-[0_14px_0_rgba(35,28,51,0.22),0_26px_50px_rgba(24,18,43,0.4)]"
+              className="relative flex max-h-[76dvh] w-full max-w-xl flex-col overflow-hidden rounded-[24px] border-[3px] border-[#231c33] bg-[#fffdf7] text-[#231c33] select-text shadow-[0_14px_0_rgba(35,28,51,0.22),0_26px_50px_rgba(24,18,43,0.4)] sm:max-h-[88dvh] sm:rounded-[26px]"
               initial={{ opacity: 0, scale: 0.92, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 12 }}
               transition={{ type: "spring", stiffness: 420, damping: 28 }}
               onClick={(e) => e.stopPropagation()}
+              onWheel={(e) => e.stopPropagation()}
+              onTouchMove={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between gap-3 border-b-[2.5px] border-[#231c33] bg-[#d89452] px-5 py-3.5 text-white">
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b-[2.5px] border-[#231c33] bg-[#d89452] px-4 py-3 text-white sm:px-5 sm:py-3.5">
                 <h2
-                  className="truncate text-xl font-bold drop-shadow-[0_2px_0_rgba(35,28,51,0.45)]"
+                  className="truncate text-lg font-bold drop-shadow-[0_2px_0_rgba(35,28,51,0.45)] sm:text-xl"
                   style={{ fontFamily: "var(--font-display), sans-serif" }}
                 >
                   {selectedPhoto.title}
@@ -710,17 +916,20 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
                   ✕
                 </button>
               </div>
-              <div className="p-4 sm:p-5">
-                <div className="relative mx-auto max-h-[60dvh] w-full overflow-hidden rounded-2xl border-2 border-[#231c33] bg-[#f4ead8]">
+              <div
+                className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5"
+                style={{ WebkitOverflowScrolling: "touch" }}
+              >
+                <div className="relative mx-auto max-h-[50dvh] w-full overflow-hidden rounded-2xl border-2 border-[#231c33] bg-[#f4ead8] sm:max-h-[60dvh]">
                   <Image
                     src={selectedPhoto.src}
                     alt={selectedPhoto.title}
                     width={960}
                     height={960}
-                    className="max-h-[60dvh] w-full object-contain"
+                    className="max-h-[50dvh] w-full object-contain sm:max-h-[60dvh]"
                   />
                 </div>
-                <p className="mt-3 text-center text-sm font-medium text-[#544c63]">
+                <p className="mt-3 text-center text-xs font-medium text-[#544c63] sm:text-sm">
                   {selectedPhoto.caption}
                 </p>
               </div>

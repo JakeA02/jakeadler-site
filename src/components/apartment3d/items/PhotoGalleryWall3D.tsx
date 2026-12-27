@@ -8,7 +8,10 @@ import { FlashCreases, FlashOutline, FlashToonMaterial } from "../flashStyle";
 
 export type GalleryPhotoSpec = {
   id: string;
+  /** Full-resolution sRGB WebP for the clickable lightbox */
   src: string;
+  /** Lightweight 512px WebP for fast 3D wall rendering */
+  wallSrc: string;
   title: string;
   caption: string;
   /** World X/Y center on the back-right cream plaster wall (z = -3.96) */
@@ -25,6 +28,7 @@ export const GALLERY_PHOTOS: GalleryPhotoSpec[] = [
   {
     id: "ilab_pitch_night",
     src: "/photos/framed/ilab_pitch_night-srgb.webp",
+    wallSrc: "/photos/framed/ilab_pitch_night-wall.webp",
     title: "UVA Darden i.Lab Pitch Night",
     caption: "Pitching StorybookYou to ~150 attendees at the UVA Rotunda — secured a $10K grant.",
     x: -2.35,
@@ -37,6 +41,7 @@ export const GALLERY_PHOTOS: GalleryPhotoSpec[] = [
   {
     id: "tabling_in_central_park",
     src: "/photos/framed/tabling_in_central_park-srgb.webp",
+    wallSrc: "/photos/framed/tabling_in_central_park-wall.webp",
     title: "Tabling in Central Park",
     caption: "Finding our earliest StorybookYou customers face-to-face in Central Park.",
     x: -1.1,
@@ -49,6 +54,7 @@ export const GALLERY_PHOTOS: GalleryPhotoSpec[] = [
   {
     id: "me_and_friends",
     src: "/photos/framed/me_and_friends-srgb.webp",
+    wallSrc: "/photos/framed/me_and_friends-wall.webp",
     title: "NYC Rooftop Nights",
     caption: "Good friends and the Manhattan skyline right behind us.",
     x: 0.24,
@@ -61,6 +67,7 @@ export const GALLERY_PHOTOS: GalleryPhotoSpec[] = [
   {
     id: "ilab_cohort",
     src: "/photos/framed/ilab_cohort-srgb.webp",
+    wallSrc: "/photos/framed/ilab_cohort-wall.webp",
     title: "i.Lab Founder Cohort",
     caption: "Building alongside an unforgettable group of UVA founders.",
     x: 1.5,
@@ -72,7 +79,7 @@ export const GALLERY_PHOTOS: GalleryPhotoSpec[] = [
   },
 ];
 
-const GALLERY_SRCS = GALLERY_PHOTOS.map((p) => p.src);
+export const GALLERY_WALL_SRCS = GALLERY_PHOTOS.map((p) => p.wallSrc);
 
 function FramedPhotoMesh({
   photo,
@@ -114,16 +121,19 @@ function FramedPhotoMesh({
       rotation={[0, 0, photo.tiltZ]}
       onPointerOver={(e) => {
         e.stopPropagation();
+        if (e.pointerType !== "mouse") return;
         document.body.style.cursor = "pointer";
         onHover(photo);
       }}
       onPointerOut={(e) => {
         e.stopPropagation();
+        if (e.pointerType !== "mouse") return;
         document.body.style.cursor = "auto";
         onHover(null);
       }}
       onClick={(e) => {
         e.stopPropagation();
+        if (e.delta > 6) return;
         onSelect(photo);
       }}
     >
@@ -182,7 +192,7 @@ function GalleryFramesInner({
   onHoverPhoto: (photo: GalleryPhotoSpec | null) => void;
   onSelectPhoto: (photo: GalleryPhotoSpec) => void;
 }) {
-  const loaded = useTexture(GALLERY_SRCS);
+  const loaded = useTexture(GALLERY_WALL_SRCS);
   const textures = useMemo(() => {
     const arr = Array.isArray(loaded) ? loaded : [loaded];
     arr.forEach((t) => {
@@ -210,23 +220,25 @@ function GalleryFramesInner({
 
 export function PhotoGalleryWall3D({
   isNight = false,
+  useParentSuspense = false,
   hoveredPhotoId,
   onHoverPhoto,
   onSelectPhoto,
 }: {
   isNight?: boolean;
+  useParentSuspense?: boolean;
   hoveredPhotoId: string | null;
   onHoverPhoto: (photo: GalleryPhotoSpec | null) => void;
   onSelectPhoto: (photo: GalleryPhotoSpec) => void;
 }) {
-  return (
-    <Suspense fallback={null}>
-      <GalleryFramesInner
-        isNight={isNight}
-        hoveredPhotoId={hoveredPhotoId}
-        onHoverPhoto={onHoverPhoto}
-        onSelectPhoto={onSelectPhoto}
-      />
-    </Suspense>
+  const inner = (
+    <GalleryFramesInner
+      isNight={isNight}
+      hoveredPhotoId={hoveredPhotoId}
+      onHoverPhoto={onHoverPhoto}
+      onSelectPhoto={onSelectPhoto}
+    />
   );
+
+  return useParentSuspense ? inner : <Suspense fallback={null}>{inner}</Suspense>;
 }

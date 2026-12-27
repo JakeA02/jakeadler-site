@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ApartmentLoadingCurtain } from "@/components/apartment3d/ApartmentLoadingCurtain";
 import { ApartmentWorld3DWrapper } from "@/components/apartment3d/ApartmentWorld3DWrapper";
 import { Contact } from "@/components/sections/Contact";
 import { Founder } from "@/components/sections/Founder";
@@ -22,7 +23,14 @@ export default function Home() {
   );
 
   return (
-    <Suspense fallback={<div className="h-[100dvh] w-full bg-[#b5e3fc]" />}>
+    <Suspense
+      fallback={
+        <ApartmentLoadingCurtain
+          progress={14}
+          statusLabel="Unlocking Jake's NYC Apartment…"
+        />
+      }
+    >
       <ApartmentWorld3DWrapper classicSlot={classicPortfolio} />
     </Suspense>
   );

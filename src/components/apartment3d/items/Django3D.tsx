@@ -222,6 +222,7 @@ export function Django3D({
         onHover
           ? (e) => {
               e.stopPropagation();
+              if (e.pointerType !== "mouse") return;
               document.body.style.cursor = "pointer";
               onHover(true);
             }
@@ -231,6 +232,7 @@ export function Django3D({
         onHover
           ? (e) => {
               e.stopPropagation();
+              if (e.pointerType !== "mouse") return;
               document.body.style.cursor = "auto";
               onHover(false);
             }
@@ -240,6 +242,7 @@ export function Django3D({
         onSelect
           ? (e) => {
               e.stopPropagation();
+              if (e.delta > 6) return;
               onSelect();
             }
           : undefined
