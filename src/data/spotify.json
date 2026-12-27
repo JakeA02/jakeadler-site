@@ -1,0 +1,51 @@
+{
+  "fetchedAt": "2026-12-27T14:44:45.168Z",
+  "source": "spotify",
+  "topArtist": {
+    "name": "Maggie Rogers",
+    "imageUrl": "https://i.scdn.co/image/ab6761610000e5eb42ac28bac739fd27c568cf4b",
+    "spotifyUrl": "https://open.spotify.com/artist/4NZvixzsSefsNiIqXn0NDe"
+  },
+  "tracks": [
+    {
+      "rank": 1,
+      "title": "Over My Head (Cable Car)",
+      "artist": "The Fray",
+      "duration": "3:56",
+      "spotifyUrl": "https://open.spotify.com/track/1N62wozuHCvczCkY4QidpP",
+      "albumArtUrl": "https://i.scdn.co/image/ab67616d0000b27359b8b957f164ce660919f1f4"
+    },
+    {
+      "rank": 2,
+      "title": "Haunted",
+      "artist": "Jacob Porter Smith",
+      "duration": "4:00",
+      "spotifyUrl": "https://open.spotify.com/track/67VeGpTad5HyUlvyfy1WQ2",
+      "albumArtUrl": "https://i.scdn.co/image/ab67616d0000b273b8c5034b8ed577955454a1b8"
+    },
+    {
+      "rank": 3,
+      "title": "Mr. Know It All",
+      "artist": "Teddy Swims",
+      "duration": "3:18",
+      "spotifyUrl": "https://open.spotify.com/track/2g5kPQh1EexoG8kGZH2nOZ",
+      "albumArtUrl": "https://i.scdn.co/image/ab67616d0000b273ecf61285415fd9c2a3f7d384"
+    },
+    {
+      "rank": 4,
+      "title": "Soup",
+      "artist": "Remi Wolf",
+      "duration": "3:33",
+      "spotifyUrl": "https://open.spotify.com/track/1Wi1XpdZzGVIdRTzlTrIEF",
+      "albumArtUrl": "https://i.scdn.co/image/ab67616d0000b2734d91f99d2ec809e4f5e05666"
+    },
+    {
+      "rank": 5,
+      "title": "Overnight",
+      "artist": "Maggie Rogers",
+      "duration": "3:20",
+      "spotifyUrl": "https://open.spotify.com/track/4L9l5x0WuzNtyEBeqzvgPE",
+      "albumArtUrl": "https://i.scdn.co/image/ab67616d0000b273d658a02ba8931985bdc4e0da"
+    }
+  ]
+}

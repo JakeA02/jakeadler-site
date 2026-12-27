@@ -27,6 +27,7 @@
   --color-accent: var(--accent);
   --color-sage: var(--sage);
   --font-serif: var(--font-fraunces);
+  --font-display: var(--font-fredoka);
   --font-sans: var(--font-inter);
 }
 
@@ -175,6 +176,10 @@ body::before {
   animation: book-swap 10s ease-in-out infinite backwards;
   animation-delay: calc(var(--i, 0) * 0.8s);
 }
+.book-swap--4s {
+  animation-duration: 4s;
+  animation-delay: calc(var(--i, 0) * 0.25s);
+}
 /* 10s cycle = the storefront's 5s toggle: ~4.3s on the template, 0.7s fade, ~4.3s on the swap, 0.7s fade. */
 @keyframes book-swap {
   0%,
@@ -234,4 +239,24 @@ body::before {
     scroll-snap-align: center;
     flex: 0 0 88%;
   }
+}
+
+/* Hide scrollbars cleanly for mobile apartment pan & Webkinz bottom dock */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Classic Web 2.0 / 2007 Flash glossy button highlight */
+.cp-gloss::before {
+  content: "";
+  position: absolute;
+  inset: 2px 6px auto 6px;
+  height: 40%;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0));
+  pointer-events: none;
 }

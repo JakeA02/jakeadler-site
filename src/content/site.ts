@@ -52,7 +52,7 @@ export const hero = {
 };
 
 export const headlineStats = [
-  { label: "in revenue", value: 70000, prefix: "~$", suffix: "" },
+  { label: "in revenue", value: 70000, prefix: "+$", suffix: "" },
   { label: "storybooks printed", value: 1700, prefix: "", suffix: "+" },
   { label: "customers", value: 1300, prefix: "", suffix: "+" },
 ];
@@ -189,7 +189,7 @@ export const chapters = [
     id: "diwali",
     kicker: "Chapter 4",
     title: "The Diwali spike",
-    body: "Our Diwali storybook was the first ever human-illustrated, AI-personalized book. We collaborated with an Indian artist. It brought in about $40K in six weeks, more than the rest of the year combined.",
+    body: "The Diwali storybook was the first ever human-illustrated, AI-personalized book. We collaborated with an Indian artist. It brought in about $40K in six weeks, more than the rest of the year combined.",
     caption: "Daily sales, Sep 17 to Oct 31, 2026",
   },
   {

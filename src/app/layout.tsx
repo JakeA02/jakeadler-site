@@ -1,11 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Inter } from "next/font/google";
+import { Fraunces, Fredoka, Inter } from "next/font/google";
+import { SpotifyListeningShell } from "@/components/spotify/SpotifyListeningShell";
+import spotifyFallback from "@/data/spotify.json";
+import type { SpotifyListeningSnapshot } from "@/lib/spotify-types";
 import "./globals.css";
 
 const fraunces = Fraunces({
   variable: "--font-fraunces",
   subsets: ["latin"],
   axes: ["opsz"],
+});
+
+const fredoka = Fredoka({
+  variable: "--font-fredoka",
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
 });
 
 const inter = Inter({
@@ -51,8 +60,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${fraunces.variable} ${inter.variable}`}>
-      <body>{children}</body>
+    <html lang="en" className={`${fraunces.variable} ${fredoka.variable} ${inter.variable}`}>
+      <body>
+        <SpotifyListeningShell initial={spotifyFallback as SpotifyListeningSnapshot}>
+          {children}
+        </SpotifyListeningShell>
+      </body>
     </html>
   );
 }

@@ -1,21 +1,29 @@
-import { Nav } from "@/components/Nav";
-import { Hero } from "@/components/sections/Hero";
-import { Founder } from "@/components/sections/Founder";
-import { SideProjects } from "@/components/SideProjects";
-import { Writer } from "@/components/sections/Writer";
-import { Personal } from "@/components/sections/Personal";
+import { Suspense } from "react";
+import { ApartmentWorld3DWrapper } from "@/components/apartment3d/ApartmentWorld3DWrapper";
 import { Contact } from "@/components/sections/Contact";
+import { Founder } from "@/components/sections/Founder";
+import { Hero } from "@/components/sections/Hero";
+import { Personal } from "@/components/sections/Personal";
+import { Writer } from "@/components/sections/Writer";
+import { SideProjects } from "@/components/SideProjects";
 
 export default function Home() {
-  return (
+  const classicPortfolio = (
     <main>
-      <Nav />
       <Hero />
       <Founder />
       <SideProjects />
-      <Writer />
+      <Suspense fallback={null}>
+        <Writer />
+      </Suspense>
       <Personal />
       <Contact />
     </main>
+  );
+
+  return (
+    <Suspense fallback={<div className="h-[100dvh] w-full bg-[#b5e3fc]" />}>
+      <ApartmentWorld3DWrapper classicSlot={classicPortfolio} />
+    </Suspense>
   );
 }
