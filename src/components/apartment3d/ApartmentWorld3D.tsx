@@ -240,10 +240,7 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Mobile GPU tuning + guaranteed zero-blank-screen materializing curtain state
-  const [isCompactViewport, setIsCompactViewport] = useState(() =>
-    typeof window !== "undefined" ? window.innerWidth < 768 : false
-  );
+  // Guaranteed zero-blank-screen materializing curtain state
   const [sceneReady, setSceneReady] = useState(
     () => initialViewParam === "classic" || initialViewParam === "resume"
   );
@@ -257,12 +254,6 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
 
   // Ready to materialize only once BOTH the 3D apartment has painted AND the paced loading captions finish
   const isMaterialized = sceneReady && stepsFinished;
-
-  useEffect(() => {
-    const onResize = () => setIsCompactViewport(window.innerWidth < 768);
-    window.addEventListener("resize", onResize, { passive: true });
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
 
   // Advance loading subtitle on a steady, readable cadence regardless of Wi-Fi speed
   useEffect(() => {
@@ -601,7 +592,7 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
       >
         <Canvas
           shadows
-          dpr={isCompactViewport ? [1, 1.5] : [1, 2]}
+          dpr={[1, 2]}
           gl={{
             antialias: true,
             powerPreference: "high-performance",
@@ -627,8 +618,8 @@ export function ApartmentWorld3D({ classicSlot }: ApartmentWorld3DProps) {
             intensity={isNight ? 0.55 : 1.55}
             color={isNight ? "#a5c4ff" : "#fffaf0"}
             castShadow
-            shadow-mapSize-width={isCompactViewport ? 1024 : 2048}
-            shadow-mapSize-height={isCompactViewport ? 1024 : 2048}
+            shadow-mapSize-width={2048}
+            shadow-mapSize-height={2048}
             shadow-camera-left={-9}
             shadow-camera-right={9}
             shadow-camera-top={9}
