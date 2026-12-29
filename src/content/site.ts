@@ -10,7 +10,7 @@ export const site = {
   // TODO: confirm LinkedIn URL.
   linkedin: "https://www.linkedin.com/in/adlerjake",
   github: "https://github.com/JakeA02",
-  resume: "https://drive.google.com/file/d/1bidhmWDni5Ex6W329tr5RkqYuA4jiFnX/view?usp=sharing",
+  resume: "https://drive.google.com/file/d/1RTt8229aRFGLuoHrGSEbhWJJPpcpLp0r/view?usp=sharing",
   substack: {
     url: "https://thejakeadler.substack.com",
     feedUrl: "https://thejakeadler.substack.com/feed",
