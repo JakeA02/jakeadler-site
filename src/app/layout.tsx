@@ -24,8 +24,9 @@ const inter = Inter({
 
 const title = "Jake Adler";
 const description =
-  "Founder, AI builder, product-design lover. The story of building StorybookYou as a solopreneur, told with the real numbers.";
-const ogDescription = "A year building an AI children's book company as a solopreneur, and closing it on purpose.";
+  "Step inside Jake Adler's interactive NYC apartment — GTM Engineering at Intelligence Factory (YC '26), ex-founder of StorybookYou, builder, and writer.";
+const ogDescription =
+  "Step inside my interactive NYC apartment — GTM Engineering at Intelligence Factory (YC '26), ex-founder of StorybookYou, side projects, books, and Django.";
 
 export const viewport: Viewport = {
   themeColor: "#b5e3fc",
